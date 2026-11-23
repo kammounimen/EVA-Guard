@@ -27,3 +27,4 @@ infra/genesis.json
 .env
 
 ml/data/
+chroma_db/
