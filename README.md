@@ -123,6 +123,28 @@ L'étude de sensibilité ([ml/evaluation/sensitivity.txt](ml/evaluation/sensitiv
 
 ---
 
+## 🔍 Traçabilité des Agents & LLMOps
+
+EVA-Guard intègre une suite complète d'observabilité LLMOps pour auditer les latences de décision et certifier la fidélité du RAG :
+
+### 1. Traces d'exécution & Latences OpenTelemetry ([agents/telemetry.py](agents/telemetry.py))
+- Chaque étape de la chaîne multi-agents est encapsulée dans un span OpenTelemetry (`TracerProvider`, `SimpleSpanProcessor`, `InMemorySpanExporter`) :
+  - **`1_detection_ml`** (`DetectionAgent`) : temps de passage du modèle hybride (règle Eclipse / Random Forest, typiquement `< 1 ms`).
+  - **`2_interpretation_rag_llm`** (`InterpretationAgent`) : recherche vectorielle ChromaDB + inférence Groq LLM (ou extraction RAG hors-ligne).
+  - **`3_correlation_multisource`** (`CorrelationAgent`) : requêtage temporel $\pm 60\,\text{s}$ sur les séries temporelles et détection multi-surfaces.
+  - **`4_confirmation_rules`** (`ConfirmationAgent`) : application déterministe des règles expertes (`< 2 ms`).
+  - **`5_reporting_kb08`** (`ReportingAgent`) : génération du bulletin SOC et des recommandations d'atténuation.
+- **Diagramme en cascade (Waterfall)** : Le Dashboard SOC affiche en temps réel les barres de latence relatives et absolues de chaque agent.
+
+### 2. Évaluation de la fidélité RAG (Inspiré de Ragas / TruLens, [rag/evaluator.py](rag/evaluator.py))
+- **Context Precision (ChromaDB)** : Mesure quantitativement la pertinence des extraits documentaires récupérés dans les fiches `KB01–09` par rapport à l'attaque cible (proportion des chunks utiles et *Mean Reciprocal Rank* MRR du premier chunk discriminant).
+- **Faithfulness (Anti-Hallucination)** :
+  - *Anti-hallucination de métriques* : Vérifie que toutes les métriques suggérées par le LLM dans `evidence_to_verify` existent réellement dans la télémétrie reçue.
+  - *Authenticité des citations* : Vérifie que les identifiants de scénarios (`SCN_*`, `FP_*`, `KB*`) cités dans le raisonnement proviennent strictement des sources extraites par le retriever anti-biais.
+  - *Grounding global* : Score composite calculé et affiché dans l'interface SOC pour chaque alerte analysée.
+
+---
+
 ## ⚖️ Règles de corrélation et de confirmation
 
 ### Prévention des fuites de vérité terrain

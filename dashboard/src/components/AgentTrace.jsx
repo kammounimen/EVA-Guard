@@ -9,6 +9,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
+import WaterfallTrace from "./WaterfallTrace.jsx";
 
 function statusClass(status) {
   if (status === "CONFIRMEE") return "danger";
@@ -76,6 +77,7 @@ export default function AgentTrace({ result, loading }) {
           <span className="tag">Méthode : {det.methode || "random_forest"}</span>
           <span className="tag">Score ML : {det.score ?? 0}</span>
         </div>
+        <WaterfallTrace telemetry={result.telemetry} ragEval={result.rag_eval} />
       </section>
     );
   }
@@ -286,6 +288,9 @@ export default function AgentTrace({ result, loading }) {
           </div>
         </article>
       </div>
+
+      {/* Traces OpenTelemetry (Waterfall) et Évaluation RAG */}
+      <WaterfallTrace telemetry={result.telemetry} ragEval={result.rag_eval} />
     </section>
   );
 }

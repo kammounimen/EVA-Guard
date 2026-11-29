@@ -23,6 +23,8 @@ from agents.correlation_agent import CorrelationAgent
 from agents.detection_agent import DetectionAgent
 from agents.interpretation_agent import InterpretationRunner
 from agents.reporting_agent import ReportingAgent
+from agents.telemetry import TraceCollector
+from rag.evaluator import evaluate_rag_step
 from rag.interpreter import MLAlert
 
 
@@ -43,21 +45,24 @@ def run_pipeline(
     """Exécute la chaîne complète d'agents sur une `MLAlert` ou un échantillon brut."""
     base = baseline if baseline is not None else load_baseline()
     detection_raw: dict[str, Any] | None = None
+    telemetry = TraceCollector()
 
-    if isinstance(alert_or_sample, MLAlert):
-        alert = alert_or_sample
-    elif "hypothese" in alert_or_sample and "mesures" in alert_or_sample:
-        detection_raw = alert_or_sample
-        alert = detection_to_alert(alert_or_sample, baseline=base)
-    else:
-        detector = DetectionAgent(baseline=base)
-        detection_raw, alert = detector.run(alert_or_sample)
+    with telemetry.span("1_detection_ml", agent="DetectionAgent", attributes={"method": "hybrid"}):
+        if isinstance(alert_or_sample, MLAlert):
+            alert = alert_or_sample
+        elif "hypothese" in alert_or_sample and "mesures" in alert_or_sample:
+            detection_raw = alert_or_sample
+            alert = detection_to_alert(alert_or_sample, baseline=base)
+        else:
+            detector = DetectionAgent(baseline=base)
+            detection_raw, alert = detector.run(alert_or_sample)
 
     if alert is None:
         return {
             "status": "NORMAL",
             "detection": detection_raw,
             "message": "Aucune anomalie détectée (comportement normal, pas d'appel LLM).",
+            "telemetry": telemetry.to_waterfall(),
         }
 
     interp_runner = interpreter or InterpretationRunner(allow_fallback=allow_fallback)
@@ -65,10 +70,30 @@ def run_pipeline(
     conf_agent = confirmer or ConfirmationAgent()
     rep_agent = reporter or ReportingAgent()
 
-    interp_res = interp_runner.interpret(alert, use_llm=use_llm)
-    corr_bundle = corr_agent.correlate(alert.timestamp, baseline=base, data=correlation_data)
-    decision = conf_agent.confirm(alert, corr_bundle, interpretation=interp_res)
-    report = rep_agent.report(alert, interp_res, corr_bundle, decision)
+    with telemetry.span("2_interpretation_rag_llm", agent="InterpretationAgent", attributes={"use_llm": use_llm}):
+        interp_res = interp_runner.interpret(alert, use_llm=use_llm)
+
+    with telemetry.span("3_correlation_multisource", agent="CorrelationAgent", attributes={"window_s": window_s}):
+        corr_bundle = corr_agent.correlate(alert.timestamp, baseline=base, data=correlation_data)
+
+    with telemetry.span("4_confirmation_rules", agent="ConfirmationAgent"):
+        decision = conf_agent.confirm(alert, corr_bundle, interpretation=interp_res)
+
+    with telemetry.span("5_reporting_kb08", agent="ReportingAgent"):
+        report = rep_agent.report(alert, interp_res, corr_bundle, decision)
+
+    # Évaluation LLMOps de fidélité RAG
+    rag_sources = interp_res.get("interpretation", {}).get("sources_used", [])
+    rag_eval = evaluate_rag_step(
+        target_attack=alert.predicted_attack,
+        interpretation=interp_res.get("interpretation", {}),
+        rag_sources=rag_sources,
+        available_features=alert.features,
+    )
+
+    report["telemetry"] = telemetry.to_waterfall()
+    report["rag_eval"] = rag_eval
+
     if detection_raw is not None:
         report["detection"] = detection_raw
     return report
