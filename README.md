@@ -2,348 +2,265 @@
 
 **Détection et confirmation agentiques des attaques ciblant les nœuds Ethereum**
 
-EVA-Guard est un prototype de cybersécurité destiné à surveiller un nœud Ethereum, détecter des comportements anormaux, proposer une hypothèse d’attaque à l’aide d’un LLM enrichi par RAG, puis confirmer ou rejeter cette hypothèse à partir de preuves observables provenant de plusieurs sources.
+EVA-Guard est un prototype de cybersécurité complet pour surveiller un nœud Ethereum Geth, détecter les anomalies par Machine Learning et règles heuristiques, formuler une hypothèse d'attaque via un LLM enrichi par RAG (ChromaDB + Groq), corréler les preuves observables sur une fenêtre temporelle multi-source (`±60 s`), appliquer une règle de confirmation déterministe et restituer la décision dans un **dashboard SOC React + FastAPI**.
 
-> **Principe clé : détecter une anomalie ne signifie pas confirmer une attaque.** Le LLM interprète les événements et explique une hypothèse ; la décision finale s’appuie sur des indicateurs mesurables et une règle de décision explicite.
+> **Principe clé : détecter une anomalie ne signifie pas confirmer une attaque.** Le modèle ML et le LLM proposent uniquement une hypothèse ; la confirmation finale (`CONFIRMEE`, `NON_CONFIRMEE`, `INDETERMINEE`) repose sur la corrélation multi-source et une règle explicite traçable.
+
+---
 
 ## 📌 Table des matières
 
-- [Objectifs](#-objectifs)
-- [Périmètre des attaques](#-périmètre-des-attaques)
-- [Architecture](#-architecture)
+- [Architecture du pipeline](#-architecture-du-pipeline)
 - [Agents spécialisés](#-agents-spécialisés)
-- [Sources de données et preuves](#-sources-de-données-et-preuves)
-- [Technologies envisagées](#-technologies-envisagées)
-- [Structure du dépôt](#-structure-du-dépôt)
+- [Banc expérimental, datasets & métriques collectées](#-banc-expérimental-datasets--métriques-collectées)
+- [Modèles ML & résultats d'évaluation](#-modèles-ml--résultats-dévaluation)
+- [Base de connaissances & RAG](#-base-de-connaissances--rag)
+- [Règles de corrélation et de confirmation](#-règles-de-corrélation-et-de-confirmation)
+- [Dashboard SOC (React + FastAPI)](#-dashboard-soc-react--fastapi)
+- [Structure réelle du dépôt](#-structure-réelle-du-dépôt)
 - [Installation et démarrage](#-installation-et-démarrage)
-- [Protocole expérimental](#-protocole-expérimental)
-- [Évaluation](#-évaluation)
-- [Sécurité et limites](#-sécurité-et-limites)
-- [Livrables](#-livrables)
-- [Feuille de route](#-feuille-de-route)
-- [Références scientifiques](#-références-scientifiques)
+- [Tests automatisés](#-tests-automatisés)
+- [Sécurité, limites & références](#-sécurité-limites--références)
 
-## 🎯 Objectifs
+---
 
-EVA-Guard vise à :
-
-- surveiller le comportement d’un nœud Ethereum à partir de données réseau P2P, système et RPC ;
-- établir une baseline du comportement normal ;
-- détecter automatiquement les anomalies à l’aide de méthodes de Machine Learning ;
-- interpréter les alertes à l’aide d’un LLM et d’une base documentaire RAG spécialisée sur Ethereum ;
-- coordonner des agents spécialisés pour corréler les observations ;
-- prendre une décision explicable : `CONFIRMÉE`, `NON CONFIRMÉE` ou, si les données sont insuffisantes, `INDÉTERMINÉE` ;
-- afficher les alertes, preuves, décisions et recommandations dans un dashboard.
-
-## 🧪 Périmètre des attaques
-
-### 1. Eclipse Attack — obligatoire
-
-Une attaque Eclipse cherche à isoler un nœud de ses pairs honnêtes ou à contrôler une part importante de ses connexions P2P. EVA-Guard recherchera notamment :
-
-- une baisse du nombre ou de la diversité des pairs ;
-- des changements anormaux dans les connexions (*peer churn*) ;
-- des indices d’isolement du nœud ;
-- un retard inhabituel de synchronisation ou une progression anormale de la chaîne.
-
-### 2. DoS par flooding P2P — obligatoire
-
-Ce scénario étudie une surcharge provoquée par un volume excessif de messages ou de connexions P2P. Les indicateurs peuvent inclure :
-
-- une hausse du trafic ou du nombre d’événements P2P ;
-- une augmentation de l’utilisation CPU et mémoire ;
-- une dégradation de la latence et de la disponibilité ;
-- des erreurs, délais d’attente ou redémarrages anormaux.
-
-### 3. RPC Flooding / Abuse — extension optionnelle
-
-Ce scénario étudie une charge excessive sur l’interface RPC : taux de requêtes, méthodes appelées, latence, erreurs et consommation des ressources. Il sera ajouté uniquement lorsque les deux scénarios principaux seront correctement instrumentés et évalués.
-
-**Important :** les scénarios d’attaque doivent être exécutés uniquement dans un laboratoire isolé, sur des nœuds et systèmes contrôlés par l’équipe.
-
-## 🏗️ Architecture
+## 🏗️ Architecture du pipeline
 
 ```mermaid
 flowchart TD
-    A[Nœud Ethereum de laboratoire] --> B[Collecte multi-source]
-    B --> C1[Métriques P2P]
-    B --> C2[Métriques système]
-    B --> C3[Métriques RPC]
-    C1 --> D[Prétraitement et baseline]
-    C2 --> D
-    C3 --> D
-    D --> E[Agent de détection ML]
-    E -->|Alerte| F[Agent d'interprétation LLM + RAG]
-    F --> G[Hypothèse d'attaque]
-    G --> H[Agent de corrélation des preuves]
-    H --> I[Agent de confirmation]
-    I --> J{Règle de décision}
-    J -->|Preuves suffisantes| K[CONFIRMÉE]
-    J -->|Preuves insuffisantes ou contradictoires| L[NON CONFIRMÉE / INDÉTERMINÉE]
-    K --> M[Rapport explicable et dashboard]
-    L --> M
+    A[Réseau privé Geth 1.13.15 - 5 nœuds] --> B[Collecte 5s : 33 métriques P2P / Système / RPC]
+    B --> C[Détection hybride : Random Forest 29 features + Règle Eclipse]
+    C -->|Normal| N[NORMAL - Aucun appel LLM]
+    C -->|MLAlert| D[Interprétation : RAG ChromaDB 123 chunks + Groq LLM]
+    D --> E[Corrélation temporelle ±60s sans fuite de labels]
+    E --> F[Confirmation : Règle déterministe multi-familles]
+    F -->|Preuves suffisantes| G[CONFIRMEE]
+    F -->|Preuves insuffisantes / Contradiction| H[INDETERMINEE]
+    F -->|Rejetée| I[NON_CONFIRMEE]
+    G --> J[Restitution KB08 & Dashboard React/FastAPI]
+    H --> J
+    I --> J
 ```
 
-### Principe de confirmation
-
-1. Une anomalie est détectée dans les données observées.
-2. Le LLM propose une hypothèse et fournit les éléments qui la motivent.
-3. Le système collecte les indicateurs associés à cette hypothèse sur plusieurs sources.
-4. L’agent de corrélation vérifie la concordance temporelle et la qualité des observations.
-5. L’agent de confirmation applique une règle explicite et traçable.
-6. Le dashboard présente la décision, les preuves retenues, les incertitudes et une recommandation.
-
-Une alerte ML ou une réponse du LLM ne suffit donc jamais, à elle seule, à déclarer une attaque confirmée.
+---
 
 ## 🤖 Agents spécialisés
 
-| Agent | Module réel | Responsabilité | Sortie attendue |
+| Agent | Module | Responsabilité | Sortie |
 |---|---|---|---|
-| Détection | `agents/detection_agent.py` (`ml/detector.py`) | Analyse les caractéristiques et détecte les écarts à la baseline | Score d’anomalie, horodatage, `MLAlert` |
-| Interprétation | `agents/interpretation_agent.py` (`rag/interpreter.py`) | Utilise le LLM (Groq) et le RAG (ChromaDB) pour proposer une hypothèse | Type d’attaque probable, explication, références documentaires |
-| Corrélation | `agents/correlation_agent.py` | Regroupe les événements P2P, système et RPC sur fenêtre temporelle (`±60 s`) | `CorrelationBundle` (familles d'indices, tendances, contradictions) |
-| Confirmation | `agents/confirmation_agent.py` | Applique les règles de décision explicites et traçables | `CONFIRMEE` / `NON_CONFIRMEE` / `INDETERMINEE`, justification |
-| Restitution | `agents/reporting_agent.py` | Produit un résumé lisible et les vérifications/actions recommandées | Rapport structuré et texte de synthèse |
+| **1. Détection** | [agents/detection_agent.py](agents/detection_agent.py) (`ml/detector.py`) | Analyse un échantillon via `RandomForest` (DoS) + règle `p2p_all_inbound` (Eclipse) et convertit en `MLAlert` (`agents/adapter.py`) | `hypothese`, `score` `[0..1]`, `methode`, `MLAlert` |
+| **2. Interprétation** | [agents/interpretation_agent.py](agents/interpretation_agent.py) (`rag/interpreter.py`) | Recherche anti-biais dans ChromaDB et génère une hypothèse argumentée via Groq (ou mode repli RAG seul `--no-llm`) | `Interpretation` JSON (`hypothesis`, `confidence`, `sources_used`, `evidence_to_verify`) |
+| **3. Corrélation** | [agents/correlation_agent.py](agents/correlation_agent.py) | Agrège les mesures dans `[t0 - 60s, t0 + 60s]`, supprime `LEAKY_KEYS`, évalue 9 familles d'indices et détecte les contradictions (`FP_007`/`FP_008`) | `CorrelationBundle` (`surfaces_drifting`, `families_triggered`, `trends`, `contradictions`) |
+| **4. Confirmation** | [agents/confirmation_agent.py](agents/confirmation_agent.py) | Applique une règle fixe et traçable (exige fenêtre `>= 3` mesures, absence de contradiction, corroboration multi-source) | `ConfirmationDecision` (`CONFIRMEE` \| `NON_CONFIRMEE` \| `INDETERMINEE`) |
+| **5. Restitution** | [agents/reporting_agent.py](agents/reporting_agent.py) | Génère le rapport lisible, la gravité et les vérifications/actions préventives issues de `KB08` | Rapport complet JSON + synthèse textuelle |
 
-Orchestrateur : `agents/pipeline.py` (`run_pipeline()`).
+Orchestrateur séquentiel : [agents/pipeline.py](agents/pipeline.py) (`run_pipeline()`).
 
-## 🔎 Sources de données et preuves
+---
 
-| Source | Exemples de données | Utilité |
-|---|---|---|
-| P2P Ethereum | Nombre de pairs, connexions, déconnexions, événements réseau disponibles | Détecter l’isolement ou une activité P2P anormale |
-| Système | CPU, mémoire, réseau, processus, disponibilité | Identifier une surcharge ou une dégradation du nœud |
-| RPC | Nombre de requêtes, méthodes, latence, erreurs | Observer la charge et les abus de l’interface RPC |
-| Synchronisation | Hauteur de bloc, progression, retard par rapport à la référence du laboratoire | Repérer un retard ou un comportement de synchronisation inhabituel |
-| Journaux | Logs du client et événements horodatés | Fournir du contexte et relier les observations |
+## 🔎 Banc expérimental, datasets & métriques collectées
 
-La disponibilité exacte des métriques dépend du client Ethereum choisi et de sa configuration. Les métriques indisponibles doivent être documentées plutôt que simulées comme si elles étaient réelles.
+### Infrastructure (`infra/`, `collect/`, `attacks/`)
+- **Client** : Geth `1.13.15` sur réseau privé local à **5 nœuds** (sans Docker ; nœud victime `node2` sur RPC `8546` et métriques `6062`).
+- **Fréquence de collecte** : toutes les **5 secondes** (`collect/collect.py`), sous charge applicative générée par `collect/traffic.py`.
+- **Jeu brut** : **33 métriques numériques** (+ `timestamp` et `label` expérimental) réparties sur 3 surfaces :
+  - **P2P (15)** : `p2p_n_peers`, `p2p_n_inbound`, `p2p_n_outbound`, `p2p_joined`, `p2p_left`, `p2p_churn`, `p2p_sync_lag`, `p2p_in_kbps`, `p2p_out_kbps`, `p2p_tcp_established`, `p2p_tcp_syn_recv`, `p2p_tcp_time_wait`, `p2p_log_warn`, `p2p_log_error`, `p2p_log_peer_search`.
+  - **Système (9)** : `host_cpu_geth`, `host_rss_geth_mb`, `host_threads_geth`, `host_fds_geth`, `host_cpu_sys`, `host_mem_sys_pct`, `host_swap_pct`, `host_load1`, `host_lo_kbps`.
+  - **RPC & Synchro (9)** : `api_lat_blocknumber_ms`, `api_lat_peercount_ms`, `api_lat_getblock_ms`, `api_lat_peers_ms`, `api_ok_ratio`, `api_block`, `api_is_syncing`, `api_txpool_pending`, `api_txpool_queued`.
 
-## 🧰 Technologies envisagées
+### Campagnes collectées (`data/raw/`) et médianes observées
 
-Les choix ci-dessous constituent une proposition de départ et pourront évoluer selon l’environnement expérimental.
+| Fichier (`data/raw/`) | Lignes | `p2p_n_peers` (in/out) | `p2p_in_kbps` | `p2p_tcp_established` | `host_fds_geth` | `host_rss_geth_mb` | `host_cpu_geth` | `host_load1` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `run_normal_mixed_20261119_085512.csv` | 360 | 4 (0 / 4) | 4.34 | 4.0 | 81 | 72.6 | 2.4% | 1.04 |
+| `run_normal_mixed2_20261119_094757.csv` | 360 | 4 (0 / 4) | 5.03 | 4.0 | 81 | 78.5 | 2.2% | 1.38 |
+| `run_dos_test_dostest01.csv` | 20 | 4 (0 / 4) | 187.84 | 23.0 | 100 | 84.3 | 4.15% | 1.18 |
+| `run_dos_p2p_low_dos_low_01.csv` | 42 | 4 (0 / 4) | 23.73 | 9.0 | 86 | 85.2 | 1.0% | 0.78 |
+| `run_dos_p2p_medium_dos_medium_01.csv` | 54 | 4 (0 / 4) | 195.62 | 24.0 | 100 | 89.1 | 2.2% | 0.88 |
+| `run_dos_p2p_high_dos_high_01.csv` | 42 | 4 (0 / 4) | 942.20 | 59.5 (max 104) | 130 | 90.8 | 2.0% | 0.16 |
+| `run_eclipse_test_eclipsetest01.csv` | 40 | 4 (4 / 0) | 1.05 | 4.0 | 79 | 65.05 | 0.2% | 3.97 |
 
-- **Blockchain :** client Ethereum compatible avec le laboratoire, par exemple Geth ou Nethermind ; réseau privé/local de test.
-- **Collecte et traitement :** Python, scripts de collecte, journaux structurés et métriques système.
-- **Machine Learning :** scikit-learn pour établir une baseline, avec comparaison de modèles simples.
-- **LLM et orchestration :** LangChain et/ou LangGraph, avec un fournisseur de modèle configurable.
-- **RAG :** base documentaire spécialisée Ethereum, embeddings et base vectorielle telle que ChromaDB.
-- **API et dashboard :** FastAPI et une interface web légère, par exemple React ; alternatives possibles selon les besoins.
-- **Évaluation :** pandas, scikit-learn et outils de visualisation.
-- **Reproductibilité :** Git, fichiers de configuration, versions de dépendances et scénarios expérimentaux documentés.
+> **Constats expérimentaux clés (`KB09`)** :
+> - Sous **DoS P2P** sur ce banc, `host_cpu_geth` reste faible (`~1–4%`) et `api_ok_ratio` reste à `1.0`. Le signal réel réside dans la hausse conjointe de `p2p_in_kbps` (`x5` à `x200`), `p2p_tcp_established` (`9` à `104`), `host_fds_geth` (`86` à `131`), `host_rss_geth_mb` (`85` à `91`) et `host_lo_kbps`.
+> - Sous **Eclipse**, `p2p_n_peers` reste à `4` mais la composition s'inverse complètement (`p2p_n_outbound = 0`, `p2p_n_inbound = 4`), accompagnée d'un `p2p_churn = 4` au basculement et d'une hausse de `host_load1` (`3.97`) / `host_cpu_sys` (`21.55%`).
 
-Ces technologies sont proposées et ne signifient pas que toutes les intégrations sont déjà implémentées.
+La baseline de référence sauvegardée dans [ml/models/baseline.json](ml/models/baseline.json) contient les médianes normales sur 33 métriques.
 
-## 📁 Structure du dépôt
+---
+
+## 📊 Modèles ML & résultats d'évaluation
+
+### Détecteur hybride ([ml/detector.py](ml/detector.py), [ml/final.py](ml/final.py))
+- **Branche Eclipse (règle prioritaire)** : `p2p_all_inbound = (p2p_n_outbound == 0) & (p2p_n_peers > 0)`. Sur `merged_eclipse_test_eclipsetest01.csv`, cette règle couvre **81.2%** des 32 fenêtres d'attaque (`ml/evaluation/eclipse_regle.txt`).
+- **Branche DoS P2P (Random Forest)** : `RandomForestClassifier(n_estimators=300, max_depth=8, class_weight="balanced")` ([ml/models/rf_dos_final.joblib](ml/models/rf_dos_final.joblib)) sur **29 features** ([ml/models/features_final.joblib](ml/models/features_final.joblib), incluant `host_overload`, `p2p_all_inbound`, `api_lat_blocknumber_ms_avg5`, `api_lat_peers_ms_avg5`), entraîné avec **300 échantillons synthétiques** par interpolation linéaire (`a ∈ [0.05, 0.60]`) entre normal et DoS.
+
+### Comparatif d'évaluation (*Leave-One-File-Out*, `ml/evaluation/`)
+
+| Configuration | Accuracy | Rappel `dos_low` | Rappel `dos_medium` | Rappel `dos_high` | Rappel `dos_test` | Faux positifs (normal, 732 lignes) | Source |
+|---|---:|---:|---:|---:|---:|---:|---|
+| **Random Forest final (avec augmentation)** | **1.000** (872 lignes) | **1.00** (37) | **1.00** (49) | **1.00** (37) | **1.00** (17) | **0.000** (0/732) | [loo_final.txt](ml/evaluation/loo_final.txt) |
+| Random Forest sans augmentation | — | 0.00 (37) | 1.00 (49) | 1.00 (37) | 1.00 (17) | 0.000 (0/732) | [loo_sans_augmentation.txt](ml/evaluation/loo_sans_augmentation.txt) |
+| Isolation Forest (`contamination=0.01`) | — | 0.00 | 0.00 | 0.00 | 0.00 | 0.000–0.003 | [loo_isolation_forest.txt](ml/evaluation/loo_isolation_forest.txt) |
+| Isolation Forest (`contamination=0.05`) | — | 0.03 | 0.98 | 0.97 | 0.94 | 0.058–0.070 | [loo_isolation_forest.txt](ml/evaluation/loo_isolation_forest.txt) |
+
+L'étude de sensibilité ([ml/evaluation/sensitivity.txt](ml/evaluation/sensitivity.txt)) confirme un rappel de `1.00` sur `dos_low` et `0.000` faux positif sur les 3 graines pour les plages d'interpolation `0.05–0.3`, `0.05–0.6` et `0.2–0.6`.
+
+---
+
+## 📚 Base de connaissances & RAG
+
+- **Corpus (`rag/data/`)** : **9 fiches Markdown** (`01_attack_eclipse.md` à `09_testbed_experimental_signatures.md`) couvrant les playbooks Eclipse/DoS, 8 diagnostics différentiels de faux positifs (`FP_001` à `FP_008`), les scénarios, le dictionnaire des métriques, la baseline, les règles de décision, les recommandations et les signatures expérimentales du banc.
+- **Index vectoriel** : **123 chunks** indexés dans ChromaDB (`chroma_db/`, collection `eva_guard_kb`, similarité cosinus, embeddings `paraphrase-multilingual-MiniLM-L12-v2`).
+- **Récupération anti-biais ([rag/retriever.py](rag/retriever.py))** : extrait systématiquement 6 rôles distincts (`open`, `support`, `counter`, `benign`, `rules`, `metrics`) avec filtrage par `target_agent` afin d'éviter la confirmation aveugle du détecteur ML.
+- **Modèle LLM** : Groq (`openai/gpt-oss-120b` par défaut, surchargeable par `EVA_LLM_MODEL` ou `GROQ_MODEL` dans `.env`).
+
+---
+
+## ⚖️ Règles de corrélation et de confirmation
+
+### Prévention des fuites de vérité terrain
+`LEAKY_KEYS` (`label`, `attack_name`, `attack_intensity`, `attack_active`, `traffic_profile`, `traffic_mult`) est supprimé avant l'appel à l'agent d'interprétation, à la corrélation et dans les réponses de l'API dashboard.
+
+### Familles d'indices évaluées ([agents/correlation_agent.py](agents/correlation_agent.py))
+- **Surface `P2P`** : `P2P_COMPOSITION` (`p2p_n_outbound == 0` ou chute de `p2p_n_peers` sur `>= 3` intervalles consécutifs), `P2P_CHURN`, `P2P_VOLUME` (`p2p_in_kbps >= max(18.0, 4 * base)` soutenu), `P2P_CONNEXIONS` (`p2p_tcp_established >= max(base + 3, 1.8 * base)` ou `p2p_tcp_syn_recv`), `P2P_LOGS`.
+- **Surface `SYSTEM`** : `SYS_RESSOURCES` (`host_fds_geth >= base + 3`, `host_rss_geth_mb`, `host_lo_kbps`), `SYS_CPU` (`host_cpu_geth` ou couple `host_load1`/`host_cpu_sys`).
+- **Surface `RPC`** : `RPC_SYNC` (tendance de `p2p_sync_lag`), `RPC_LATENCE` (`api_lat_*`, `api_ok_ratio < 0.95`).
+
+### Règles de décision ([agents/confirmation_agent.py](agents/confirmation_agent.py))
+- `RULE_MIN_WINDOW` → **`INDETERMINEE (INSUFFISANT)`** si `< 3` mesures dans la fenêtre temporelle.
+- `RULE_CONTRADICTION` → **`INDETERMINEE (CONTRADICTOIRE)`** si `p2p_sync_lag` décroît (`FP_007`/`FP_008`), si les pairs sortants se rétablissent dans la fenêtre, ou si DoS et Eclipse coexistent.
+- `RULE_DOS_P2P_MULTISOURCE` → **`CONFIRMEE`** si `score ML >= 0.5`, `>= 2` surfaces en dérive dont `P2P` (`P2P_VOLUME` ou `P2P_CONNEXIONS`) + impact collatéral (`SYS_RESSOURCES`, `SYS_CPU` ou `RPC_LATENCE`).
+- `RULE_ECLIPSE_CORROBORATED` → **`CONFIRMEE`** si `score ML >= 0.5`, `P2P_COMPOSITION` persistante (`>= 3` intervalles) + au moins un signal secondaire (`P2P_CHURN`, `RPC_SYNC`, `SYS_CPU` ou `P2P_LOGS`).
+- Absence totale de famille concordante (`score < 0.7` pour DoS ou aucune composition/indice pour Eclipse) → **`NON_CONFIRMEE (REJETEE)`**.
+
+---
+
+## 🖥️ Dashboard SOC (React + FastAPI)
+
+Le dashboard dans [dashboard/](dashboard/) combine une API FastAPI ([dashboard/api.py](dashboard/api.py)) et une interface React 18 + Vite 6 ([dashboard/src/](dashboard/src/)) :
+
+- **Endpoints API** :
+  - `GET /api/health` — état API, ChromaDB, baseline, configuration Groq et nombre de runs.
+  - `GET /api/baseline` — médianes normales (`ml/models/baseline.json`).
+  - `GET /api/runs` & `GET /api/runs/{run_name}/series` — séries temporelles nettoyées + prédictions ML par instant.
+  - `GET /api/examples` — 3 échantillons de démonstration.
+  - `POST /api/analyze` — exécute le pipeline complet des 5 agents sur un instant d'un run ou un échantillon personnalisé.
+- **Interface utilisateur** :
+  - **Télémétrie multi-source** : 4 graphiques SVG interactifs (P2P débit/TCP, composition des pairs, système fds/RSS/CPU, RPC/sync lag) avec lignes de baseline et marqueurs ML.
+  - **Décision & Trace des Agents** : barre de flux en 5 étapes, grille 2×2 détaillée (Détection, Interprétation RAG/LLM, Corrélation `±60 s`, Confirmation) et restitution KB08 pleine largeur.
+
+---
+
+## 📁 Structure réelle du dépôt
 
 ```text
-eva-guard/
+EVA-Guard/
 ├── README.md
-├── docs/
-│   ├── architecture.md
-│   ├── literature_review.md
-│   └── experimental_protocol.md
-├── config/
-│   └── config.example.yaml
-├── data/
-│   ├── raw/                 # Données brutes (non versionnées si volumineuses/sensibles)
-│   ├── processed/           # Données préparées
-│   └── README.md            # Description et provenance du dataset
-├── collectors/
-│   ├── p2p_collector.py
-│   ├── system_collector.py
-│   └── rpc_collector.py
-├── detection/
-│   ├── features.py
-│   ├── train.py
-│   └── predict.py
-├── rag/
-│   ├── ingest_documents.py
-│   └── retrieve_context.py
-├── agents/
-│   ├── detection_agent.py
-│   ├── interpretation_agent.py
-│   ├── correlation_agent.py
-│   ├── confirmation_agent.py
-│   └── reporting_agent.py
-├── evaluation/
-│   ├── metrics.py
-│   └── compare_baselines.py
-├── dashboard/
-├── tests/
 ├── requirements.txt
-└── .env.example
+├── pytest.ini
+├── .env.example
+├── agents/
+│   ├── __init__.py
+│   ├── adapter.py                 # Conversion detect_one() -> MLAlert & calcul baseline
+│   ├── detection_agent.py         # Wrapper agent de détection ML
+│   ├── interpretation_agent.py    # Wrapper agent d'interprétation RAG + Groq (avec repli)
+│   ├── correlation_agent.py       # Corrélation temporelle multi-source ±60s
+│   ├── confirmation_agent.py      # Règles de décision déterministes
+│   ├── reporting_agent.py         # Restitution explicable & recommandations KB08
+│   └── pipeline.py                # Orchestrateur séquentiel & CLI
+├── ml/
+│   ├── detector.py                # Inférence temps réel / batch (RF + règle Eclipse)
+│   ├── final.py                   # Entraînement du modèle final avec augmentation
+│   ├── models/                    # rf_dos_final.joblib, features_final.joblib, baseline.json
+│   └── evaluation/                # loo_final.txt, sensitivity.txt, eval_interpreter.py, exemples_detection.json
+├── rag/
+│   ├── embeddings.py              # MiniLM multilingue ou HashingEmbedding hors-ligne
+│   ├── ingest.py                  # Découpage & indexation Markdown -> ChromaDB
+│   ├── retriever.py               # Récupération anti-biais (6 rôles)
+│   ├── interpreter.py             # Agent d'interprétation Groq + RAG
+│   └── data/                      # 01_*.md .. 09_*.md (base de connaissances)
+├── chroma_db/                     # Base vectorielle locale générée (ignorée par Git)
+├── dashboard/
+│   ├── api.py                     # API FastAPI + serveur SPA
+│   ├── package.json               # React 18, Vite 6, lucide-react
+│   └── src/                       # App.jsx, TelemetryChart.jsx, AgentTrace.jsx, index.css
+├── collect/                       # collect.py, traffic.py, merge.py, run_normal.sh
+├── attacks/                       # Scénarios dos_p2p/, eclipse/, rpc_flooding/
+├── infra/                         # Scripts réseau privé Geth (setup/start/stop/reconnect)
+├── data/
+│   ├── raw/                       # CSV bruts des campagnes (suivis via Git LFS)
+│   └── merged/                    # CSV fusionnés (suivis via Git LFS)
+└── tests/
+    ├── conftest.py
+    ├── test_kb_integrity.py       # 19 tests d'intégrité de la base KB
+    ├── test_retrieval.py          # 13 tests de récupération RAG
+    ├── test_agents_pipeline.py    # 6 tests unitaires & bout-en-bout des agents
+    ├── test_dashboard_api.py      # 2 tests FastAPI + SPA
+    └── test_groq_connection.py    # 2 tests API Groq (exécutés si GROQ_API_KEY définie)
 ```
 
-Cette arborescence est une organisation cible : adaptez-la à l’implémentation réelle et ne présentez pas les modules non développés comme fonctionnels.
+---
 
 ## ⚙️ Installation et démarrage
 
-### Prérequis
-
-- Python 3.10 ou version compatible avec les dépendances retenues ;
-- Git ;
-- un client Ethereum et un réseau local de test configurés ;
-- un accès aux métriques et journaux nécessaires ;
-- une clé API LLM uniquement si le fournisseur choisi l’exige.
-
-### 1. Cloner le dépôt
-
+### 1. Environnement Python
 ```bash
-git clone <URL_DU_DEPOT>
-cd eva-guard
-```
-
-### 2. Créer un environnement Python
-
-```bash
-python -m venv .venv
-```
-
-Sous Linux/macOS :
-
-```bash
+git clone https://github.com/maryem37/EVA-Guard.git
+cd EVA-Guard
+python3 -m venv .venv
 source .venv/bin/activate
-```
-
-Sous Windows PowerShell :
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-### 3. Installer les dépendances
-
-Lorsque le fichier existe et est à jour :
-
-```bash
 pip install -r requirements.txt
 ```
 
-### 4. Configurer le projet
-
-Copier les fichiers d’exemple s’ils sont présents :
-
+### 2. Configuration LLM (optionnelle pour le mode repli)
 ```bash
 cp .env.example .env
-cp config/config.example.yaml config/config.yaml
+# Renseigner GROQ_API_KEY=... dans .env (sinon le pipeline utilise le mode repli RAG seul)
 ```
 
-Renseigner les chemins de logs, les adresses des endpoints locaux, les paramètres de collecte et la configuration du LLM. Ne jamais committer de clés API ou de secrets dans Git.
+### 3. Lancer le Dashboard SOC (React + FastAPI)
+```bash
+# Construire le frontend React (une fois, ou après modification de dashboard/src/)
+cd dashboard && npm install && npm run build && cd ..
 
-### 5. Vérifier la collecte
+# Lancer le serveur (API + interface React sur http://127.0.0.1:8000)
+.venv/bin/uvicorn dashboard.api:app --host 0.0.0.0 --port 8000
+```
+Mode développement avec rechargement à chaud (`http://127.0.0.1:5173`) :
+```bash
+.venv/bin/uvicorn dashboard.api:app --reload --port 8000
+cd dashboard && npm run dev
+```
 
-Avant d’activer la détection, lancer les collecteurs disponibles et vérifier que :
+### 4. Exécuter le pipeline en ligne de commande
+```bash
+# Avec Groq (si GROQ_API_KEY est définie)
+.venv/bin/python -m agents.pipeline ml/evaluation/exemples_detection.json
 
-- les données sont horodatées et structurées ;
-- les métriques attendues sont réellement accessibles ;
-- les valeurs manquantes sont identifiées ;
-- la collecte n’affecte pas excessivement le nœud de test.
+# Hors-ligne (RAG seul, sans appel LLM)
+.venv/bin/python -m agents.pipeline ml/evaluation/exemples_detection.json --no-llm
+```
 
-### 6. Exécuter le pipeline
+---
 
-Depuis la racine du dépôt (avec `.venv` activé) :
+## 🧪 Tests automatisés
 
 ```bash
-# Exemples de détection de bout en bout (avec Groq si GROQ_API_KEY est définie, ou --no-llm pour tester hors-ligne)
-python -m agents.pipeline ml/evaluation/exemples_detection.json --no-llm
-
-# Lancer le dashboard (API FastAPI + interface React compilée dans dashboard/dist)
-uvicorn dashboard.api:app --host 0.0.0.0 --port 8000
+.venv/bin/python -m pytest -v
 ```
 
-Le parcours exécuté est :
+État vérifié sur le dépôt : **44 tests collectés** — **42 passed, 2 skipped** (les 2 tests de `test_groq_connection.py` sont ignorés automatiquement si `GROQ_API_KEY` n'est pas configurée). Pour tester la plomberie RAG sans charger le modèle d'embedding, utiliser `EVA_FAKE_EMBED=1`.
 
-```text
-détection ML (ml/detector.py) → adapter (MLAlert)
-→ interprétation LLM/RAG (rag/interpreter.py) → corrélation (±60s)
-→ confirmation (règle explicite) → restitution
-```
+---
 
-## 🧪 Protocole expérimental
+## 🛡️ Sécurité, limites & références
 
-1. **Baseline normale :** collecter le comportement du nœud sans attaque, dans des conditions reproductibles.
-2. **Scénarios contrôlés :** exécuter séparément les scénarios Eclipse et DoS P2P dans le laboratoire isolé.
-3. **Étiquetage :** associer à chaque fenêtre temporelle un label expérimental documenté : normal, Eclipse, DoS P2P ou indéterminé.
-4. **Prétraitement :** aligner les sources temporellement, gérer les valeurs manquantes et documenter les transformations.
-5. **Séparation des données :** séparer les jeux d’entraînement et de test en évitant que des fenêtres quasi identiques se retrouvent dans les deux ensembles.
-6. **Comparaison :** exécuter les trois configurations décrites dans la section Évaluation avec le même protocole de test.
-7. **Analyse d’erreurs :** examiner les faux positifs, faux négatifs, délais et cas où les preuves sont contradictoires.
-8. **Reproductibilité :** conserver les paramètres, versions, horodatages, labels et résultats nécessaires à la reproduction.
-
-## 📊 Évaluation
-
-Trois configurations doivent être comparées :
-
-| Configuration | Description | Question étudiée |
-|---|---|---|
-| Baseline A | ML seul | Quelle est la performance de la détection d’anomalies seule ? |
-| Baseline B | ML + LLM/RAG | Le contexte documentaire améliore-t-il l’interprétation des alertes ? |
-| EVA-Guard | ML + LLM/RAG + agents + confirmation multi-source | La corrélation des preuves réduit-elle les fausses alertes ? |
-
-### Métriques
-
-- **Précision (Precision)** : part des alertes positives qui sont correctes.
-- **Rappel (Recall)** : part des attaques présentes qui sont détectées.
-- **F1-score** : moyenne harmonique de la précision et du rappel.
-- **Taux de faux positifs (FPR)** : part des observations normales déclarées positives.
-- **Temps de détection** : délai entre le début observable du scénario et la première alerte.
-- **Temps de confirmation** : délai entre la première alerte et la décision finale.
-
-Les résultats devront inclure les conditions de test, le nombre d’essais, les définitions des labels et, si possible, la variabilité entre essais. La décision `INDÉTERMINÉE` peut être utile lorsque les preuves sont insuffisantes ; elle doit être comptabilisée et expliquée dans l’évaluation.
-
-### Étude ablative
-
-Pour estimer la contribution de chaque composant, comparer EVA-Guard à des variantes où l’on retire successivement le RAG, la corrélation multi-source ou la règle de confirmation, tout en conservant le même protocole expérimental.
-
-## 🛡️ Sécurité et limites
-
-- Toutes les expériences d’attaque sont limitées à un environnement local ou explicitement autorisé.
-- Le LLM peut produire des explications incorrectes : les sorties doivent être vérifiées et ne doivent pas être considérées comme des preuves.
-- Le RAG doit citer les documents récupérés et distinguer les faits documentés des inférences.
-- Les preuves doivent inclure leur source, leur horodatage et, si possible, leur qualité ou fiabilité.
-- Une corrélation temporelle ne prouve pas automatiquement une causalité.
-- Les seuils de confirmation doivent être définis avant l’évaluation, justifiés et testés sur des données séparées.
-- Les résultats dépendent du client Ethereum, de la configuration réseau, de l’environnement et des données collectées.
-- Les recommandations du prototype sont destinées à l’aide à l’analyse ; toute réponse automatique à fort impact doit rester désactivée par défaut.
-
-## 📦 Livrables
-
-- étude bibliographique des articles retenus ;
-- schéma d’architecture et description de la plateforme expérimentale ;
-- dataset documenté avec provenance, labels et protocole de collecte ;
-- prototype EVA-Guard et dashboard ;
-- comparaison des trois configurations de détection ;
-- étude ablative et analyse des erreurs ;
-- rapport final, code source et présentation.
-
-## 🗓️ Feuille de route indicative
-
-- [ ] Semaines 1–2 : étude bibliographique et prise en main d’Ethereum.
-- [ ] Semaines 3–5 : installation, instrumentation et baseline normale.
-- [ ] Semaines 6–8 : scénarios Eclipse et DoS P2P, collecte et documentation des données.
-- [ ] Semaines 9–10 : caractéristiques et baseline ML.
-- [ ] Semaines 11–12 : LLM, RAG et agents.
-- [ ] Semaines 13–14 : corrélation, confirmation et intégration.
-- [ ] Semaine 15 : évaluation comparative et étude ablative.
-- [ ] Semaine 16 : rapport, démonstration et soutenance.
-
-## 📚 Références scientifiques
-
-Les références ci-dessous sont reprises du cahier des charges du projet. Vérifier les métadonnées, le texte intégral et les résultats exacts dans les publications avant de les citer dans le rapport.
-
-1. **Houssel et al. — eX-NIDS (2026).** *Computers & Electrical Engineering*, 129, 110826. DOI : [10.1016/j.compeleceng.2025.110826](https://doi.org/10.1016/j.compeleceng.2025.110826).
-2. **Rehman et al. — Eclipse Attack Detection (2026).** *Journal of Network and Computer Applications*, 246, 104416. DOI : [10.1016/j.jnca.2025.104416](https://doi.org/10.1016/j.jnca.2025.104416).
-3. **Rosa-Bilbao et al. — Ethereum CEP Monitoring (2025).** *Computer Standards & Interfaces*, 91, 103882. DOI : [10.1016/j.csi.2024.103882](https://doi.org/10.1016/j.csi.2024.103882).
-4. **BLAD-eLLM (2026)** : référence complémentaire mentionnée dans le cahier des charges ; compléter les informations bibliographiques après vérification de la source.
-
-## 👥 Équipe et contribution
-
-À compléter avec les noms des membres, leurs responsabilités et les liens utiles du projet.
-
-## 📄 Licence
-
-Licence à définir par l’équipe. Ajouter un fichier `LICENSE` avant toute diffusion publique du code.
+- Les scénarios d'attaque doivent être exécutés uniquement en laboratoire isolé sur le réseau privé contrôlé.
+- Les résultats actuels reposent sur un banc local à 4 pairs (`maxpeers` réduit) où l'attaquant DoS génère du trafic sur la boucle locale (`host_lo_kbps` élevé) et sur une seule campagne Eclipse ; les seuils de corrélation sont documentés et calibrés explicitement avant évaluation.
+- **Références scientifiques** :
+  1. **Houssel et al. — eX-NIDS (2026).** *Computers & Electrical Engineering*, 129, 110826.
+  2. **Rehman et al. — Eclipse Attack Detection (2026).** *Journal of Network and Computer Applications*, 246, 104416.
+  3. **Rosa-Bilbao et al. — Ethereum CEP Monitoring (2025).** *Computer Standards & Interfaces*, 91, 103882.
 
 ---
 
