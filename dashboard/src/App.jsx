@@ -204,7 +204,17 @@ export default function App() {
       </section>
 
       <section className="kpi-grid">
-        <div className="kpi-card">
+        <div
+          className={`kpi-card ${
+            analysis?.status === "CONFIRMEE"
+              ? "danger"
+              : analysis?.status === "INDETERMINEE"
+              ? "warn"
+              : analysis?.status === "NON_CONFIRMEE" || analysis?.status === "NORMAL"
+              ? "ok"
+              : ""
+          }`}
+        >
           <div className="kpi-label">Décision finale</div>
           <div className="kpi-value">
             {analysis ? analysis.status : "En attente"}
@@ -250,7 +260,7 @@ export default function App() {
         </div>
       </section>
 
-      <main className="main-grid">
+      <main className="sections-stack">
         <section className="panel">
           <div className="panel-header">
             <h2 className="panel-title">Télémétrie multi-source ({selectedRun || "—"})</h2>
