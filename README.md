@@ -6,6 +6,13 @@ EVA-Guard est un prototype de cybersécurité complet pour surveiller un nœud E
 
 > **Principe clé : détecter une anomalie ne signifie pas confirmer une attaque.** Le modèle ML et le LLM proposent uniquement une hypothèse ; la confirmation finale (`CONFIRMEE`, `NON_CONFIRMEE`, `INDETERMINEE`) repose sur la corrélation multi-source et une règle explicite traçable.
 
+
+
+
+
+https://github.com/user-attachments/assets/9d5325f1-8b14-4ec1-98a8-3a966c0f7bc6
+
+
 ---
 
 ## 📌 Table des matières
