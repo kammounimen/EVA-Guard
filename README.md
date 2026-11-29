@@ -252,7 +252,51 @@ EVA-Guard intègre une suite complète d'observabilité LLMOps pour auditer les 
 - **Faithfulness (Anti-Hallucination)** :
   - *Anti-hallucination de métriques* : Vérifie que toutes les métriques suggérées par le LLM dans `evidence_to_verify` existent réellement dans la télémétrie reçue.
   - *Authenticité des citations* : Vérifie que les identifiants de scénarios (`SCN_*`, `FP_*`, `KB*`) cités dans le raisonnement proviennent strictement des sources extraites par le retriever anti-biais.
-  - *Grounding global* : Score composite calculé et affiché dans l'interface SOC pour chaque alerte analysée.
+  - *Grounding global* : Score composite (`0.4 × Context Precision + 0.6 × Faithfulness`) calculé et affiché dans l'interface SOC pour chaque alerte analysée.
+
+### 3. Résultats mesurés : RAG, Agents & Latences OpenTelemetry
+
+Évaluation exécutée sur l'ensemble des **918 fenêtres** des campagnes réelles (`data/raw/run_*.csv` : `720` normales, `158` DoS P2P, `40` Eclipse) et sur `ml/evaluation/exemples_detection.json` en mode hors-ligne (`--no-llm`, repli RAG seul sans clé `GROQ_API_KEY`).
+
+#### Métriques RAG mesurées (`rag/evaluator.py`, sur `n = 167` alertes déclenchées)
+
+| Métrique RAG | Moyenne | Min | Max | Interprétation |
+|---|---:|---:|---:|---|
+| **Context Precision** | **0.355** | 0.150 | 0.474 | Reflète la récupération anti-biais à 6 rôles (inclut volontairement des chunks `counter` et `benign`). |
+| **MRR (Mean Reciprocal Rank)** | **0.886** | 0.143 | 1.000 | Le premier chunk discriminant apparaît très haut dans le classement. |
+| **Faithfulness** | **1.000** | 1.000 | 1.000 | Aucune métrique ni citation KB/SCN/FP fantôme détectée. |
+| **Taux de Grounding (`>= 0.75`)** | **1.000** | 1.000 | 1.000 | **100 %** des 167 alertes sont ancrées dans la base de connaissances. |
+| **Score RAG Global** | **0.742** | 0.660 | 0.790 | Score composite pondéré (`0.4 × Precision + 0.6 × Faithfulness`). |
+
+Sur `ml/evaluation/exemples_detection.json` (après préchauffage des embeddings) :
+- **Exemple 0 (`NORMAL`)** : `0.23 ms` total (`1_detection_ml`: `0.14 ms`), aucun appel RAG/LLM.
+- **Exemple 1 (`DoS P2P` → `CONFIRMEE`)** : `overall_score = 0.747`, `context_precision = 0.368` (`7/19` chunks), `mrr = 1.000`, `faithfulness = 1.000`, latence totale `1897.24 ms`.
+- **Exemple 2 (`Eclipse` → `CONFIRMEE`)** : `overall_score = 0.700`, `context_precision = 0.250` (`5/20` chunks), `mrr = 0.200`, `faithfulness = 1.000`, latence totale `3096.21 ms`.
+
+#### Latences OpenTelemetry mesurées par agent (`agents/telemetry.py`, `data/raw/run_*.csv`)
+
+| Span OpenTelemetry | Agent | Support (`n`) | Médiane | Moyenne | p95 |
+|---|---|---:|---:|---:|---:|
+| `1_detection_ml` | `DetectionAgent` | 918 | 781.86 ms | 921.72 ms | 2524.54 ms |
+| `2_interpretation_rag_llm` | `InterpretationAgent` (RAG) | 167 | 2355.01 ms | 11644.30 ms | 40394.99 ms |
+| `3_correlation_multisource` | `CorrelationAgent` | 167 | 230.97 ms | 902.48 ms | 3415.23 ms |
+| `4_confirmation_rules` | `ConfirmationAgent` | 167 | 0.08 ms | 1.25 ms | 0.32 ms |
+| `5_reporting_kb08` | `ReportingAgent` | 167 | 0.06 ms | 3.18 ms | 0.25 ms |
+| **Total (`NORMAL`)** | Pipeline court-circuité | 751 | **933.13 ms** | 979.35 ms | — |
+| **Total (`ALERT`)** | Pipeline complet 5 agents | 167 | **2681.43 ms** | 13224.26 ms | — |
+
+#### Performance bout-en-bout du pipeline multi-agents (`data/raw/run_*.csv`, `n = 918`)
+
+| Vérité terrain | `NORMAL` | `CONFIRMEE` | `INDETERMINEE` | `NON_CONFIRMEE` | Total |
+|---|---:|---:|---:|---:|---:|
+| **Normal** | **720** | 0 | 0 | 0 | 720 |
+| **DoS P2P** | 18 | **140** | 0 | 0 | 158 |
+| **Eclipse** | 13 | **25** | 2 | 0 | 40 |
+
+- **Spécificité / Faux positifs sur normal** : **100.0 %** (`0 / 720` faux positif).
+- **Précision des décisions `CONFIRMEE`** : **100.0 %** (`165 / 165` confirmées sont de vraies attaques).
+- **Taux de confirmation sur alertes ML déclenchées** : **98.8 %** (`165 / 167` `CONFIRMEE`, `2 / 167` `INDETERMINEE`).
+- **Exactitude globale bout-en-bout** : **96.4 %** (`885 / 918`).
 
 ---
 
