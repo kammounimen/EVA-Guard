@@ -1,0 +1,664 @@
+{
+  "model": "RandomForestClassifier(n_estimators=300, max_depth=8)",
+  "n_features": 29,
+  "shap": {
+    "global_importance": [
+      {
+        "feature": "p2p_tcp_established",
+        "importance": 0.32121,
+        "rank": 1
+      },
+      {
+        "feature": "p2p_in_kbps",
+        "importance": 0.10077,
+        "rank": 2
+      },
+      {
+        "feature": "api_lat_peers_ms_avg5",
+        "importance": 0.02263,
+        "rank": 3
+      },
+      {
+        "feature": "host_lo_kbps",
+        "importance": 0.02186,
+        "rank": 4
+      },
+      {
+        "feature": "api_lat_blocknumber_ms_avg5",
+        "importance": 0.01572,
+        "rank": 5
+      },
+      {
+        "feature": "api_lat_peercount_ms",
+        "importance": 0.01263,
+        "rank": 6
+      },
+      {
+        "feature": "p2p_out_kbps",
+        "importance": 0.01228,
+        "rank": 7
+      },
+      {
+        "feature": "p2p_sync_lag",
+        "importance": 0.01094,
+        "rank": 8
+      },
+      {
+        "feature": "host_cpu_sys",
+        "importance": 0.00773,
+        "rank": 9
+      },
+      {
+        "feature": "host_cpu_geth",
+        "importance": 0.0061,
+        "rank": 10
+      },
+      {
+        "feature": "host_load1",
+        "importance": 0.00556,
+        "rank": 11
+      },
+      {
+        "feature": "api_lat_getblock_ms",
+        "importance": 0.00504,
+        "rank": 12
+      },
+      {
+        "feature": "api_lat_peers_ms",
+        "importance": 0.00392,
+        "rank": 13
+      },
+      {
+        "feature": "p2p_tcp_time_wait",
+        "importance": 0.00252,
+        "rank": 14
+      },
+      {
+        "feature": "api_lat_blocknumber_ms",
+        "importance": 0.00141,
+        "rank": 15
+      }
+    ],
+    "sample_explanations": [
+      {
+        "sample_index": 0,
+        "top_contributors": [
+          {
+            "feature": "p2p_tcp_established",
+            "value": 9.0,
+            "shap_value": 0.39275,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "p2p_in_kbps",
+            "value": 6.95,
+            "shap_value": -0.05912,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "api_lat_peers_ms_avg5",
+            "value": 2.35,
+            "shap_value": 0.03383,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_peercount_ms",
+            "value": 2.2,
+            "shap_value": 0.02601,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "p2p_out_kbps",
+            "value": 1.92,
+            "shap_value": 0.01811,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_blocknumber_ms_avg5",
+            "value": 3.4,
+            "shap_value": 0.01805,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "host_cpu_geth",
+            "value": 1.2,
+            "shap_value": 0.01523,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "host_cpu_sys",
+            "value": 3.0,
+            "shap_value": 0.01333,
+            "direction": "RISQUE_ATTAQUE"
+          }
+        ]
+      },
+      {
+        "sample_index": 1,
+        "top_contributors": [
+          {
+            "feature": "p2p_tcp_established",
+            "value": 9.0,
+            "shap_value": 0.29473,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "p2p_in_kbps",
+            "value": 23.63,
+            "shap_value": 0.08776,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_peers_ms_avg5",
+            "value": 2.4667,
+            "shap_value": 0.02447,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "p2p_out_kbps",
+            "value": 1.89,
+            "shap_value": 0.01666,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_blocknumber_ms_avg5",
+            "value": 2.9667,
+            "shap_value": 0.01521,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_peercount_ms",
+            "value": 1.2,
+            "shap_value": 0.01493,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "host_cpu_sys",
+            "value": 2.1,
+            "shap_value": 0.00924,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "host_cpu_geth",
+            "value": 1.0,
+            "shap_value": 0.00915,
+            "direction": "RISQUE_ATTAQUE"
+          }
+        ]
+      },
+      {
+        "sample_index": 2,
+        "top_contributors": [
+          {
+            "feature": "p2p_tcp_established",
+            "value": 8.0,
+            "shap_value": 0.28374,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "p2p_in_kbps",
+            "value": 26.29,
+            "shap_value": 0.08484,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "p2p_sync_lag",
+            "value": 1.0,
+            "shap_value": 0.03025,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_peers_ms_avg5",
+            "value": 2.625,
+            "shap_value": 0.02117,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "p2p_out_kbps",
+            "value": 1.84,
+            "shap_value": 0.01591,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_peercount_ms",
+            "value": 1.5,
+            "shap_value": 0.01412,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_blocknumber_ms_avg5",
+            "value": 2.85,
+            "shap_value": 0.01308,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "host_lo_kbps",
+            "value": 792.9,
+            "shap_value": 0.00964,
+            "direction": "RISQUE_ATTAQUE"
+          }
+        ]
+      },
+      {
+        "sample_index": 3,
+        "top_contributors": [
+          {
+            "feature": "p2p_tcp_established",
+            "value": 8.0,
+            "shap_value": 0.28998,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "p2p_in_kbps",
+            "value": 24.74,
+            "shap_value": 0.08965,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_peers_ms_avg5",
+            "value": 2.52,
+            "shap_value": 0.02373,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "p2p_out_kbps",
+            "value": 2.92,
+            "shap_value": 0.01494,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_peercount_ms",
+            "value": 1.9,
+            "shap_value": 0.01493,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_blocknumber_ms_avg5",
+            "value": 2.86,
+            "shap_value": 0.01467,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "host_lo_kbps",
+            "value": 736.8,
+            "shap_value": 0.01164,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "host_cpu_sys",
+            "value": 4.1,
+            "shap_value": 0.00997,
+            "direction": "RISQUE_ATTAQUE"
+          }
+        ]
+      },
+      {
+        "sample_index": 4,
+        "top_contributors": [
+          {
+            "feature": "p2p_tcp_established",
+            "value": 9.0,
+            "shap_value": 0.30082,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "p2p_in_kbps",
+            "value": 19.5,
+            "shap_value": 0.06692,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_peers_ms_avg5",
+            "value": 2.6,
+            "shap_value": 0.02819,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "p2p_out_kbps",
+            "value": 1.0,
+            "shap_value": 0.02183,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_blocknumber_ms_avg5",
+            "value": 2.92,
+            "shap_value": 0.01626,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "host_cpu_sys",
+            "value": 2.4,
+            "shap_value": 0.01222,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_peercount_ms",
+            "value": 1.1,
+            "shap_value": 0.012,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "host_lo_kbps",
+            "value": 681.3,
+            "shap_value": 0.00945,
+            "direction": "RISQUE_ATTAQUE"
+          }
+        ]
+      },
+      {
+        "sample_index": 5,
+        "top_contributors": [
+          {
+            "feature": "p2p_tcp_established",
+            "value": 4.0,
+            "shap_value": -0.34522,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "p2p_in_kbps",
+            "value": 3.48,
+            "shap_value": -0.12958,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "host_lo_kbps",
+            "value": 516.2,
+            "shap_value": -0.03769,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "api_lat_blocknumber_ms_avg5",
+            "value": 1.8,
+            "shap_value": 0.01892,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_peers_ms_avg5",
+            "value": 1.4,
+            "shap_value": 0.01605,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_peercount_ms",
+            "value": 1.2,
+            "shap_value": 0.00928,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "p2p_out_kbps",
+            "value": 2.53,
+            "shap_value": 0.00774,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_getblock_ms",
+            "value": 2.0,
+            "shap_value": 0.00482,
+            "direction": "RISQUE_ATTAQUE"
+          }
+        ]
+      },
+      {
+        "sample_index": 6,
+        "top_contributors": [
+          {
+            "feature": "p2p_tcp_established",
+            "value": 4.0,
+            "shap_value": -0.31325,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "p2p_in_kbps",
+            "value": 0.9,
+            "shap_value": -0.12179,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "p2p_sync_lag",
+            "value": 1.0,
+            "shap_value": 0.06156,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "host_lo_kbps",
+            "value": 540.6,
+            "shap_value": -0.02846,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "api_lat_peers_ms_avg5",
+            "value": 3.06,
+            "shap_value": 0.0184,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_blocknumber_ms_avg5",
+            "value": 14.44,
+            "shap_value": -0.0183,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "p2p_out_kbps",
+            "value": 0.44,
+            "shap_value": 0.01531,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_peers_ms",
+            "value": 1.1,
+            "shap_value": -0.00581,
+            "direction": "NORMAL"
+          }
+        ]
+      },
+      {
+        "sample_index": 7,
+        "top_contributors": [
+          {
+            "feature": "p2p_tcp_established",
+            "value": 4.0,
+            "shap_value": -0.32902,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "p2p_in_kbps",
+            "value": 6.35,
+            "shap_value": -0.11368,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "host_lo_kbps",
+            "value": 566.0,
+            "shap_value": -0.03441,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "api_lat_peers_ms_avg5",
+            "value": 3.16,
+            "shap_value": 0.02054,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_blocknumber_ms_avg5",
+            "value": 14.54,
+            "shap_value": -0.0153,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "api_lat_peercount_ms",
+            "value": 1.2,
+            "shap_value": 0.01314,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "p2p_tcp_time_wait",
+            "value": 2.0,
+            "shap_value": 0.01061,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "host_cpu_sys",
+            "value": 4.3,
+            "shap_value": 0.00628,
+            "direction": "RISQUE_ATTAQUE"
+          }
+        ]
+      },
+      {
+        "sample_index": 8,
+        "top_contributors": [
+          {
+            "feature": "p2p_tcp_established",
+            "value": 4.0,
+            "shap_value": -0.3325,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "p2p_in_kbps",
+            "value": 3.94,
+            "shap_value": -0.12805,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "host_lo_kbps",
+            "value": 545.5,
+            "shap_value": -0.03666,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "api_lat_peers_ms_avg5",
+            "value": 1.68,
+            "shap_value": 0.01808,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_blocknumber_ms_avg5",
+            "value": 3.1,
+            "shap_value": 0.01189,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_peercount_ms",
+            "value": 2.9,
+            "shap_value": -0.0107,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "p2p_tcp_time_wait",
+            "value": 2.0,
+            "shap_value": 0.00913,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "p2p_out_kbps",
+            "value": 2.79,
+            "shap_value": 0.00573,
+            "direction": "RISQUE_ATTAQUE"
+          }
+        ]
+      },
+      {
+        "sample_index": 9,
+        "top_contributors": [
+          {
+            "feature": "p2p_tcp_established",
+            "value": 4.0,
+            "shap_value": -0.3301,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "p2p_in_kbps",
+            "value": 4.25,
+            "shap_value": -0.12631,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "host_lo_kbps",
+            "value": 558.0,
+            "shap_value": -0.03255,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "api_lat_peers_ms_avg5",
+            "value": 3.3,
+            "shap_value": 0.02179,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_blocknumber_ms_avg5",
+            "value": 2.8,
+            "shap_value": 0.01554,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_getblock_ms",
+            "value": 2.1,
+            "shap_value": 0.0088,
+            "direction": "RISQUE_ATTAQUE"
+          },
+          {
+            "feature": "api_lat_peercount_ms",
+            "value": 2.9,
+            "shap_value": -0.00873,
+            "direction": "NORMAL"
+          },
+          {
+            "feature": "host_cpu_sys",
+            "value": 4.8,
+            "shap_value": 0.00837,
+            "direction": "RISQUE_ATTAQUE"
+          }
+        ]
+      }
+    ],
+    "base_value": 0.4982536973833903
+  },
+  "lime_sample_dos": {
+    "predicted_class": 1,
+    "predicted_proba_dos": 0.9539,
+    "local_intercept": 0.2317,
+    "score_r2": 0.8706,
+    "rules": [
+      {
+        "condition": "p2p_tcp_established > 4.00",
+        "weight": 0.70429,
+        "effect": "POUSSE_VERS_ATTAQUE"
+      },
+      {
+        "condition": "p2p_sync_lag <= 0.00",
+        "weight": -0.08269,
+        "effect": "POUSSE_VERS_NORMAL"
+      },
+      {
+        "condition": "6.21 < p2p_in_kbps <= 14.25",
+        "weight": -0.04529,
+        "effect": "POUSSE_VERS_NORMAL"
+      },
+      {
+        "condition": "471.23 < host_lo_kbps <= 606.15",
+        "weight": -0.0248,
+        "effect": "POUSSE_VERS_NORMAL"
+      },
+      {
+        "condition": "api_lat_peers_ms_avg5 <= 3.01",
+        "weight": 0.01377,
+        "effect": "POUSSE_VERS_ATTAQUE"
+      },
+      {
+        "condition": "p2p_tcp_time_wait <= 0.00",
+        "weight": -0.01292,
+        "effect": "POUSSE_VERS_NORMAL"
+      },
+      {
+        "condition": "1.26 < p2p_out_kbps <= 2.15",
+        "weight": 0.01104,
+        "effect": "POUSSE_VERS_ATTAQUE"
+      },
+      {
+        "condition": "host_overload <= 0.00",
+        "weight": 0.01046,
+        "effect": "POUSSE_VERS_ATTAQUE"
+      }
+    ]
+  }
+}

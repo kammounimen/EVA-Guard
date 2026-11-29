@@ -17,11 +17,13 @@ https://github.com/user-attachments/assets/9d5325f1-8b14-4ec1-98a8-3a966c0f7bc6
 
 ## 📌 Table des matières
 
-- [Architecture du pipeline](#-architecture-du-pipeline)
-- [Agents spécialisés](#-agents-spécialisés)
+- [Architecture du pipeline global & CrewAI Design Pattern](#-architecture-du-pipeline-global--crewai-design-pattern)
+- [Agents spécialisés & Rôles CrewAI](#-agents-spécialisés--rôles-crewai)
 - [Banc expérimental, datasets & métriques collectées](#-banc-expérimental-datasets--métriques-collectées)
 - [Modèles ML & résultats d'évaluation](#-modèles-ml--résultats-dévaluation)
+- [Explicabilité ML : SHAP & LIME](#-explicabilité-ml--shap--lime)
 - [Base de connaissances & RAG](#-base-de-connaissances--rag)
+- [Traçabilité des Agents & LLMOps](#-traçabilité-des-agents--llmops)
 - [Règles de corrélation et de confirmation](#-règles-de-corrélation-et-de-confirmation)
 - [Dashboard SOC (React + FastAPI)](#-dashboard-soc-react--fastapi)
 - [Structure réelle du dépôt](#-structure-réelle-du-dépôt)
@@ -31,33 +33,53 @@ https://github.com/user-attachments/assets/9d5325f1-8b14-4ec1-98a8-3a966c0f7bc6
 
 ---
 
-## 🏗️ Architecture du pipeline
+## 🏗️ Architecture du pipeline global & CrewAI Design Pattern
+
+Le pipeline EVA-Guard est conçu selon le **CrewAI Design Pattern** : une équipe séquentielle de 5 agents spécialisés disposant chacun d'un **rôle (Role)**, d'un **objectif précis (Goal)**, d'une **histoire/expertise (Backstory)** et d'outils dédiés (**Tools** : Random Forest, base vectorielle ChromaDB, corrélateur temporel sans fuite, moteur de règles de sécurité KB07, générateur de bulletins KB08).
 
 ```mermaid
 flowchart TD
-    A[Réseau privé Geth 1.13.15 - 5 nœuds] --> B[Collecte 5s : 33 métriques P2P / Système / RPC]
-    B --> C[Détection hybride : Random Forest 29 features + Règle Eclipse]
-    C -->|Normal| N[NORMAL - Aucun appel LLM]
-    C -->|MLAlert| D[Interprétation : RAG ChromaDB 123 chunks + Groq LLM]
-    D --> E[Corrélation temporelle ±60s sans fuite de labels]
-    E --> F[Confirmation : Règle déterministe multi-familles]
-    F -->|Preuves suffisantes| G[CONFIRMEE]
-    F -->|Preuves insuffisantes / Contradiction| H[INDETERMINEE]
-    F -->|Rejetée| I[NON_CONFIRMEE]
-    G --> J[Restitution KB08 & Dashboard React/FastAPI]
-    H --> J
-    I --> J
+    subgraph Data [Surface de Télémétrie Ethereum]
+        T1[P2P : 15 métriques débit, peers, sockets]
+        T2[Système : 9 métriques CPU, RAM, FDs, loopback]
+        T3[RPC : 9 métriques latences, txpool, blocs]
+    end
+
+    subgraph CrewAI [Crew EVA-Guard - Pipeline Multi-Agents]
+        A1[1. DetectionAgent<br/><b>Rôle :</b> Sentinel Détecteur ML<br/><b>Tool :</b> Random Forest + Heuristique Eclipse]
+        A2[2. InterpretationAgent<br/><b>Rôle :</b> Analyste RAG & LLM<br/><b>Tool :</b> ChromaDB 123 chunks + Groq LLM]
+        A3[3. CorrelationAgent<br/><b>Rôle :</b> Enquêteur Multi-Sources<br/><b>Tool :</b> Moteur de séries temporelles ±60s]
+        A4[4. ConfirmationAgent<br/><b>Rôle :</b> Juge Déterministe<br/><b>Tool :</b> Règles expertes KB07]
+        A5[5. ReportingAgent<br/><b>Rôle :</b> Rédacteur Bulletin SOC<br/><b>Tool :</b> Playbook d'atténuation KB08]
+    end
+
+    Data -->|Échantillon brut 5s| A1
+    A1 -->|Score normal| Norm[NORMAL - Aucune dérive, arrêt immédiat]
+    A1 -->|MLAlert anomalie| A2
+    A2 -->|Hypothèse & Preuves RAG| A3
+    A3 -->|Faisceau de preuves multi-surfaces| A4
+    A4 -->|CONFIRMEE / INDETERMINEE / NON_CONFIRMEE| A5
+    A5 --> SOC[Dashboard SOC Interactif & Traces OpenTelemetry]
 ```
+
+### Principes fondamentaux du Crew :
+1. **Délégation et séparation stricte des privilèges** : Le détecteur ne pose pas de diagnostic verbal ; le LLM n'a **aucun droit de confirmation** d'une attaque (pour prévenir les hallucinations) ; le juge (ConfirmationAgent) est purement déterministe et s'appuie sur des métriques chiffrées.
+2. **Isolation temporelle anti-fuite** : Toutes les étiquettes de test (`label`, `attack_name`, `attack_active`) sont élaguées (`LEAKY_KEYS`) avant transmission au pipeline.
+3. **Observabilité bout-en-bout** : Chaque intervention d'un agent génère un span OpenTelemetry (`TraceCollector`) pour mesurer les latences d'inférence et tracer le graphe d'exécution en cascade (*waterfall*).
 
 ---
 
-## 🤖 Agents spécialisés
+## 🤖 Agents spécialisés & Rôles CrewAI
 
-| Agent | Module | Responsabilité | Sortie |
-|---|---|---|---|
-| **1. Détection** | [agents/detection_agent.py](agents/detection_agent.py) (`ml/detector.py`) | Analyse un échantillon via `RandomForest` (DoS) + règle `p2p_all_inbound` (Eclipse) et convertit en `MLAlert` (`agents/adapter.py`) | `hypothese`, `score` `[0..1]`, `methode`, `MLAlert` |
-| **2. Interprétation** | [agents/interpretation_agent.py](agents/interpretation_agent.py) (`rag/interpreter.py`) | Recherche anti-biais dans ChromaDB et génère une hypothèse argumentée via Groq (ou mode repli RAG seul `--no-llm`) | `Interpretation` JSON (`hypothesis`, `confidence`, `sources_used`, `evidence_to_verify`) |
-| **3. Corrélation** | [agents/correlation_agent.py](agents/correlation_agent.py) | Agrège les mesures dans `[t0 - 60s, t0 + 60s]`, supprime `LEAKY_KEYS`, évalue 9 familles d'indices et détecte les contradictions (`FP_007`/`FP_008`) | `CorrelationBundle` (`surfaces_drifting`, `families_triggered`, `trends`, `contradictions`) |
+| Agent CrewAI | Rôle & Backstory | Outils & Capacités | Entrée | Sortie |
+|---|---|---|---|---|
+| **1. DetectionAgent** | **Sentinelle Réseau** : expert en signal numérique, surveille les flux P2P et système pour isoler les dérives statistiques sans biais subjectif. | `ml/detector.py`, modèle `rf_dos_final.joblib`, règle prioritaire `p2p_all_inbound`. | Échantillon de télémétrie brut (33 métriques). | `MLAlert` (`score`, `predicted_attack`, `probabilities`, `features`). |
+| **2. InterpretationAgent** | **Analyste Cyber & RAG** : expert en typologie d'attaques Ethereum, formule une hypothèse argumentée en s'appuyant sur la base de connaissances. | `rag/retriever.py`, ChromaDB (123 chunks KB01–09), Groq API (`gpt-oss-120b`) avec repli hors-ligne. | `MLAlert` + baseline normale. | `Interpretation` (`hypothesis`, `confidence`, `sources_used`, `evidence_to_verify`). |
+| **3. CorrelationAgent** | **Enquêteur Télémétrique** : forensic investigator, vérifie la persistance et la concomitance sur plusieurs surfaces physiques. | Moteur temporel $\pm 60\,\text{s}$ sur `data/raw/*.csv`, anti-fuite `LEAKY_KEYS`. | Horodatage $t_0$, baseline, hypothèse. | `CorrelationBundle` (`surfaces_drifting`, `families_triggered`, `contradictions`). |
+| **4. ConfirmationAgent** | **Magistrat Déterministe** : garant de l'exactitude, valide ou rejette l'alerte sur la base de seuils mathématiques stricts. | Règles logiques KB07 (`RULE_DOS_P2P_MULTISOURCE`, `RULE_ECLIPSE_CORROBORATED`). | `MLAlert` + `CorrelationBundle` + `Interpretation`. | `ConfirmationDecision` (`CONFIRMEE`, `INDETERMINEE`, `NON_CONFIRMEE`). |
+| **5. ReportingAgent** | **Régulateur SOC** : synthétise l'incident, calcule la sévérité et prescrit les mesures de remédiation immédiates. | Modèles de bulletins KB08, playbooks de mitigation (pare-feu, maxpeers, drop). | Décision finale + contexte complet des 4 agents. | Bulletin SOC structuré JSON + synthèse textuelle. |
+
+Orchestrateur séquentiel : [agents/pipeline.py](agents/pipeline.py) (`run_pipeline()`).
 | **4. Confirmation** | [agents/confirmation_agent.py](agents/confirmation_agent.py) | Applique une règle fixe et traçable (exige fenêtre `>= 3` mesures, absence de contradiction, corroboration multi-source) | `ConfirmationDecision` (`CONFIRMEE` \| `NON_CONFIRMEE` \| `INDETERMINEE`) |
 | **5. Restitution** | [agents/reporting_agent.py](agents/reporting_agent.py) | Génère le rapport lisible, la gravité et les vérifications/actions préventives issues de `KB08` | Rapport complet JSON + synthèse textuelle |
 
@@ -111,6 +133,95 @@ La baseline de référence sauvegardée dans [ml/models/baseline.json](ml/models
 | Isolation Forest (`contamination=0.05`) | — | 0.03 | 0.98 | 0.97 | 0.94 | 0.058–0.070 | [loo_isolation_forest.txt](ml/evaluation/loo_isolation_forest.txt) |
 
 L'étude de sensibilité ([ml/evaluation/sensitivity.txt](ml/evaluation/sensitivity.txt)) confirme un rappel de `1.00` sur `dos_low` et `0.000` faux positif sur les 3 graines pour les plages d'interpolation `0.05–0.3`, `0.05–0.6` et `0.2–0.6`.
+
+### 📈 Matrice de confusion & Synthèse des Métriques pour Rapport
+
+Matrice de confusion globale out-of-fold sur **872 fenêtres temporelles** :
+```text
+                  Prédiction : NORMAL    Prédiction : ATTAQUE (DoS)
+Réel : NORMAL             732                      0            (Spécificité : 100.0%)
+Réel : ATTAQUE (DoS)        0                    140            (Sensibilité : 100.0%)
+```
+
+**Tableau récapitulatif des performances d'évaluation :**
+| Métrique | Classe Normal | Classe Attaque (DoS) | Moyenne Macro | Moyenne Pondérée |
+|---|---:|---:|---:|---:|
+| **Précision** | **1.000** | **1.000** | **1.000** | **1.000** |
+| **Rappel (Sensibilité)** | **1.000** | **1.000** | **1.000** | **1.000** |
+| **F1-Score** | **1.000** | **1.000** | **1.000** | **1.000** |
+| **Support (Échantillons)** | 732 | 140 | 872 | 872 |
+
+### 📊 Dynamique temporelle observée & Comportement des courbes
+
+```mermaid
+xychart-beta
+    title "Dynamique P2P Débit entrant (kbps) sous différentes intensités DoS"
+    x-axis ["Normal (Base)", "DoS Low", "DoS Medium", "DoS Test", "DoS High (Max)"]
+    y-axis "Débit entrant P2P (kbps)" 0 --> 1000
+    bar [4.34, 23.73, 195.62, 187.84, 942.20]
+```
+
+```mermaid
+xychart-beta
+    title "Connexions TCP P2P actives (p2p_tcp_established)"
+    x-axis ["Normal (Base)", "DoS Low", "DoS Medium", "DoS Test", "DoS High (Pic 104)"]
+    y-axis "Sockets TCP établies" 0 --> 110
+    bar [4, 9, 24, 23, 60]
+    line [4, 9, 24, 23, 104]
+```
+
+```mermaid
+xychart-beta
+    title "Ressources Système : Descripteurs de fichiers Geth (host_fds_geth)"
+    x-axis ["Normal (Base)", "Eclipse", "DoS Low", "DoS Medium", "DoS High"]
+    y-axis "File Descriptors ouverts" 60 --> 140
+    line [81, 79, 86, 100, 130]
+```
+
+#### Analyse physique des comportements observables :
+1. **Signature DoS P2P Flooding** :
+   - Débit entrant multiplié jusqu'à **x217** (de `4.34 kbps` à `942.20 kbps`).
+   - Explosion des connexions TCP établies (de `4` à `104` sockets concurrentes).
+   - Hausse nette de la consommation de descripteurs de fichiers système `host_fds_geth` (+60%).
+   - Stabilité paradoxale du CPU Geth (`~1–4%`), qui illustre pourquoi un simple seuil CPU traditionnel échoue et nécessite une détection multi-surfaces.
+2. **Signature Eclipse Attack** :
+   - Inversion drastique des flux de pairs : $100\%$ de pairs entrants (`p2p_n_inbound = 4`, `p2p_n_outbound = 0`).
+   - Pic immédiat de `p2p_churn = 4` lors de l'éviction brutale des nœuds légitimes.
+   - Surcharge du système hôte (`host_load1 = 3.97`, CPU système noyau à `21.55%`) due à la gestion du tableau de routage Kademlia corrompu.
+
+---
+
+## 🔬 Explicabilité ML : SHAP & LIME ([ml/explainability.py](ml/explainability.py))
+
+Afin d'éviter l'effet "boîte noire" du Random Forest et de fournir des justifications numériques transparentes aux analystes SOC et à l'agent d'interprétation, EVA-Guard intègre les deux standards de l'état de l'art en explicabilité ML : **SHAP (valeurs de Shapley issues de la théorie des jeux)** et **LIME (modèles de substitution locaux)**.
+
+### 1. Attribution globale & locale SHAP (*TreeExplainer*)
+Les valeurs SHAP quantifient l'impact additif marginal de chaque métrique sur la probabilité finale de l'attaque DoS P2P :
+$$\phi_i(x) = \sum_{S \subseteq F \setminus \{i\}} \frac{|S|!(|F| - |S| - 1)!}{|F|!} \left[ f(S \cup \{i\}) - f(S) \right]$$
+
+**Top 10 des caractéristiques discriminantes (Importance globale moyenne $|\text{SHAP}|$ sur les campagnes réelles) :**
+
+| Rang | Métrique télémétrique | Importance SHAP $|\phi|$ | Surface | Rôle & Interprétation physique |
+|---:|---|---:|---|---|
+| **1** | `p2p_tcp_established` | **0.32121** | P2P / Sockets | Hausse anormale du nombre de connexions TCP actives (syn-flooding / exhausteur de peers). |
+| **2** | `p2p_in_kbps` | **0.10077** | P2P / Débit | Volume de paquets entrants saturant l'interface réseau du client Geth. |
+| **3** | `api_lat_peers_ms_avg5` | **0.02263** | RPC / Latence | Allongement de la réponse RPC `net_peerCount` (thread principal du nœud ralenti). |
+| **4** | `host_lo_kbps` | **0.02186** | Système / Réseau | Trafic d'attaque rebouclé localement sur la stack réseau de l'hôte. |
+| **5** | `api_lat_blocknumber_ms_avg5` | **0.01572** | RPC / Latence | Ralentissement de `eth_blockNumber`, signal précurseur d'indisponibilité RPC. |
+| **6** | `api_lat_peercount_ms` | **0.01263** | RPC / Latence | Pic ponctuel de latence lors de l'énumération des pairs. |
+| **7** | `p2p_out_kbps` | **0.01228** | P2P / Débit | Réponses TCP d'acquittement émises par le nœud victime. |
+| **8** | `p2p_sync_lag` | **0.01094** | P2P / Consensus | Retard de synchronisation des blocs par rapport au réseau. |
+| **9** | `host_cpu_sys` | **0.00773** | Système / CPU | Consommation CPU en mode noyau causée par les interruptions réseau TCP. |
+| **10** | `host_cpu_geth` | **0.00610** | Système / Processus | Charge de calcul interne du processus Geth. |
+
+### 2. Explications locales linéaires LIME (*TabularExplainer*)
+Pour chaque incident inspecté dans le Dashboard SOC, LIME entraîne un modèle linéaire local interprétable autour du point observé ($R^2 = 0.871$) afin d'expliquer pourquoi l'alerte a été déclenchée :
+- **Règles locales observées sur échantillon DoS P2P réel :**
+  - `p2p_tcp_established > 4.00` : **+0.7043** $\rightarrow$ pousse massivement vers l'étiquette d'attaque (`DOS_P2P`).
+  - `api_lat_peers_ms_avg5 <= 3.01` : **+0.0138** $\rightarrow$ confirme la réactivité résiduelle tout en maintenant la dérive.
+  - `p2p_sync_lag <= 0.00` : **-0.0827** $\rightarrow$ force de rappel vers le profil nominal (absence de décrochage de bloc à ce stade).
+
+Les résultats complets sont sérialisés dans [ml/evaluation/shap_lime_explanations.json](ml/evaluation/shap_lime_explanations.json) et rechargés à la demande.
 
 ---
 
