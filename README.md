@@ -239,7 +239,19 @@ Mode développement avec rechargement à chaud (`http://127.0.0.1:5173`) :
 cd dashboard && npm run dev
 ```
 
-### 4. Exécuter le pipeline en ligne de commande
+### 4. Suivi des métriques et expériences avec MLflow
+EVA-Guard intègre un serveur de tracking **MLflow** avec base SQLite (`mlflow.db`) et stockage des artefacts (`mlruns/`) pour auditer les paramètres, hyperparamètres du Random Forest, courbes d'évaluation et versions de modèles.
+
+```bash
+# 1. Entraîner le détecteur et consigner les métriques dans MLflow
+.venv/bin/python ml/train_mlflow.py
+
+# 2. Démarrer le serveur MLflow UI (accessible sur http://127.0.0.1:5000)
+./scripts/run_mlflow.sh
+```
+Le Dashboard SOC affiche un badge cliquable **📊 MLflow UI** dans la barre supérieure pour ouvrir directement l'interface de suivi des métriques.
+
+### 5. Exécuter le pipeline en ligne de commande
 ```bash
 # Avec Groq (si GROQ_API_KEY est définie)
 .venv/bin/python -m agents.pipeline ml/evaluation/exemples_detection.json

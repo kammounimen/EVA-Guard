@@ -5,6 +5,7 @@ groq
 python-dotenv
 fastapi
 uvicorn
+mlflow
 pytest
 pandas
 numpy

@@ -28,5 +28,8 @@ infra/genesis.json
 
 ml/data/
 chroma_db/
+mlflow.db
+mlruns/
+.trash/
 dashboard/node_modules/
 dashboard/dist/

@@ -122,12 +122,15 @@ def _get_interpreter() -> InterpretationRunner:
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     runs = _list_run_files()
+    mlflow_db_path = _ROOT / "mlflow.db"
     return {
         "status": "ok",
         "llm_configured": bool(os.environ.get("GROQ_API_KEY")),
         "chroma_db_present": (_ROOT / "chroma_db").exists(),
         "baseline_present": _BASELINE_PATH.exists(),
         "runs_count": len(runs),
+        "mlflow_db_present": mlflow_db_path.exists(),
+        "mlflow_ui_url": "http://127.0.0.1:5000",
     }
 
 

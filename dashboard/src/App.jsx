@@ -119,6 +119,16 @@ export default function App() {
           <span className={`pill ${health?.llm_configured ? "info" : "warn"}`}>
             Groq LLM {health?.llm_configured ? "configuré" : "mode repli RAG"}
           </span>
+          <a
+            href={health?.mlflow_ui_url || "http://127.0.0.1:5000"}
+            target="_blank"
+            rel="noreferrer"
+            className={`pill ${health?.mlflow_db_present ? "ok" : "warn"}`}
+            style={{ textDecoration: "none", cursor: "pointer" }}
+            title="Ouvrir le serveur de tracking MLflow (métriques et modèles)"
+          >
+            📊 MLflow UI {health?.mlflow_db_present ? "prêt (:5000)" : "non initialisé"}
+          </a>
         </div>
       </header>
 
