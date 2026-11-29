@@ -11,13 +11,19 @@ import json
 import os
 from dataclasses import dataclass, field, asdict
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 from groq import Groq
 
 from rag.embeddings import get_embedding_function
 from rag.ingest import COLLECTION
 from rag.retriever import retrieve, format_context
 
-GROQ_MODEL = os.environ.get("EVA_LLM_MODEL", "openai/gpt-oss-120b")
+GROQ_MODEL = os.environ.get("EVA_LLM_MODEL") or os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 HYPOTHESES = {"ECLIPSE", "DOS_P2P", "BENIGN", "UNKNOWN"}
 MAX_CONTEXT_CHARS = 9000
 TOP_FEATURES = 8           # utilisé uniquement pour construire la requête RAG

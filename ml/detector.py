@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
+import math
 import sys
+from pathlib import Path
+
 import joblib
 import numpy as np
 import pandas as pd
 
-rf = joblib.load("ml/models/rf_dos_final.joblib")
-feats = joblib.load("ml/models/features_final.joblib")
-import math
+_MODELS_DIR = Path(__file__).resolve().parent / "models"
+rf = joblib.load(_MODELS_DIR / "rf_dos_final.joblib")
+feats = joblib.load(_MODELS_DIR / "features_final.joblib")
 
 def _clean_json(d: dict) -> dict:
     """Remplace NaN/inf par None pour avoir un JSON valide."""

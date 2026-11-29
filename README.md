@@ -97,13 +97,15 @@ Une alerte ML ou une réponse du LLM ne suffit donc jamais, à elle seule, à d�
 
 ## 🤖 Agents spécialisés
 
-| Agent | Responsabilité | Sortie attendue |
-|---|---|---|
-| Détection | Analyse les caractéristiques et détecte les écarts à la baseline | Score d’anomalie, horodatage, alerte |
-| Interprétation | Utilise le LLM et le RAG pour proposer une hypothèse | Type d’attaque probable, explication, références documentaires |
-| Corrélation | Regroupe les événements P2P, système et RPC pertinents | Paquet de preuves horodatées et indicateurs concordants/contradictoires |
-| Confirmation | Applique les règles de décision définies | Statut, justification et niveau de confiance/calibration |
-| Restitution | Produit un résumé lisible pour l’utilisateur | Rapport, chronologie et recommandation prudente |
+| Agent | Module réel | Responsabilité | Sortie attendue |
+|---|---|---|---|
+| Détection | `agents/detection_agent.py` (`ml/detector.py`) | Analyse les caractéristiques et détecte les écarts à la baseline | Score d’anomalie, horodatage, `MLAlert` |
+| Interprétation | `agents/interpretation_agent.py` (`rag/interpreter.py`) | Utilise le LLM (Groq) et le RAG (ChromaDB) pour proposer une hypothèse | Type d’attaque probable, explication, références documentaires |
+| Corrélation | `agents/correlation_agent.py` | Regroupe les événements P2P, système et RPC sur fenêtre temporelle (`±60 s`) | `CorrelationBundle` (familles d'indices, tendances, contradictions) |
+| Confirmation | `agents/confirmation_agent.py` | Applique les règles de décision explicites et traçables | `CONFIRMEE` / `NON_CONFIRMEE` / `INDETERMINEE`, justification |
+| Restitution | `agents/reporting_agent.py` | Produit un résumé lisible et les vérifications/actions recommandées | Rapport structuré et texte de synthèse |
+
+Orchestrateur : `agents/pipeline.py` (`run_pipeline()`).
 
 ## 🔎 Sources de données et preuves
 
@@ -240,14 +242,23 @@ Avant d’activer la détection, lancer les collecteurs disponibles et vérifier
 
 ### 6. Exécuter le pipeline
 
-Les commandes exactes dépendront de l’implémentation. À terme, le parcours attendu est :
+Depuis la racine du dépôt (avec `.venv` activé) :
 
-```text
-collecte → préparation des caractéristiques → détection ML
-→ interprétation LLM/RAG → corrélation → confirmation → dashboard
+```bash
+# Exemples de détection de bout en bout (avec Groq si GROQ_API_KEY est définie, ou --no-llm pour tester hors-ligne)
+python -m agents.pipeline ml/evaluation/exemples_detection.json --no-llm
+
+# Lancer le dashboard (API FastAPI + interface React compilée dans dashboard/dist)
+uvicorn dashboard.api:app --host 0.0.0.0 --port 8000
 ```
 
-Aucune commande de lancement n’est indiquée ici comme fonctionnelle tant que les points d’entrée correspondants n’ont pas été créés et testés.
+Le parcours exécuté est :
+
+```text
+détection ML (ml/detector.py) → adapter (MLAlert)
+→ interprétation LLM/RAG (rag/interpreter.py) → corrélation (±60s)
+→ confirmation (règle explicite) → restitution
+```
 
 ## 🧪 Protocole expérimental
 

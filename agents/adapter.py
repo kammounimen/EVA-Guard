@@ -75,6 +75,9 @@ def interpret_detection(agent: InterpretationAgent, det: dict, baseline: dict | 
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "--build-baseline":
         build_baseline(sys.argv[2]); sys.exit(0)
+    if len(sys.argv) >= 3 and sys.argv[1] == "--full":
+        from agents.pipeline import main as pipeline_main
+        sys.exit(pipeline_main(sys.argv[2:]))
     samples = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     base, agent = load_baseline(), InterpretationAgent(load_collection())
     for det in samples:

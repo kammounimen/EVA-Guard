@@ -2,6 +2,9 @@
 chromadb
 sentence-transformers
 groq
+python-dotenv
+fastapi
+uvicorn
 pytest
 pandas
 numpy
